@@ -52,7 +52,7 @@ button{font-family:inherit;border:none;border-radius:12px;cursor:pointer;color:#
 <div id="toast"></div>
 <script>
 'use strict';
-var VER='0.9.3';
+var VER='0.9.4';
 var SV=6;
 var KEY='gfSave';
 var TICKMS=500;
@@ -700,6 +700,22 @@ function okBuy(id){
  }catch(e){OK.busy=false;OK.pending=null;toast('Покупки недоступны');render();}
 }
 
+/* ===== Telegram Stars (XTR, v0.9.4): invoice-ссылки многоразовые, оплата через openInvoice ===== */
+var TGI={noads:'https://t.me/$ysrlZYHPcEkQGgAAKe1cQXQQyy8',x2gold:'https://t.me/$d34QSoHPcEkRGgAAPZ77oTN_frc',starter:'https://t.me/$BCpXVIHPcEkSGgAAUjpun5Pdu-c'};
+var TGP={noads:75,x2gold:100,starter:50};
+function tgBuy(id){
+ var iid=String(id);
+ if(!IAPN[iid]||!TGI[iid])return;
+ if(S.iap[iid]){toast('Уже куплено');render();return;}
+ if(!TG.ok||!TG.wa||!TG.wa.openInvoice){toast('Покупки доступны в Telegram');render();return;}
+ try{
+  TG.wa.openInvoice(TGI[iid],function(status){
+   if(status==='paid'){grantIap(iid);}
+   else if(status==='failed'){toast('Покупка не удалась');render();}
+  });
+ }catch(e){toast('Покупки недоступны');render();}
+}
+
 function qProg(id,delta){
  for(var i=0;i<QS.length;i++){
   var q2=QS[i];
@@ -822,7 +838,7 @@ function render(){
    var sid=IAPL[si];
    var own=!!S.iap[sid];
    srows+='<div class="row"><span><b>'+IAPN[sid].n+'</b><br><span class="dim">'+IAPN[sid].d+'</span></span>'
-    +(own?'<span class="dim">✔</span>':'<button class="btn" onclick="act(\'buy\',\''+sid+'\')">Купить</button>')+'</div>';
+    +(own?'<span class="dim">✔</span>':'<button class="btn" onclick="act(\'buy\',\''+sid+'\')">Купить'+(tgDetect()?' '+TGP[sid]+'⭐':'')+'</button>')+'</div>';
   }
   shp.innerHTML=srows;
  }
@@ -1098,7 +1114,7 @@ function actRaw(name,val){
 
 function act(name,val){
  if(name==='ad'){showAd(val);}
- else if(name==='buy'){if(OK.ready)okBuy(val);else yaBuy(val);}
+ else if(name==='buy'){if(OK.ready)okBuy(val);else if(tgDetect())tgBuy(val);else yaBuy(val);}
  else{actRaw(name,val);}
  if(achCheck())render();
 }
@@ -1129,7 +1145,7 @@ function boot(){
 
 boot();
 if(typeof globalThis!=='undefined'){
- globalThis.FM={VER:VER,act:act,state:function(){return S;},save:save,ITEMS:ITEMS,UNL:UNL,SKL:SKL,QS:QS,ACH:ACH,hamCost:hamCost,anvCost:anvCost,apprCost:apprCost,xpToNext:xpToNext,sellMult:sellMult,relicMult:relicMult,boostMult:boostMult,vkDetect:vkDetect,grantAd:grantAd,showAd:showAd,yaDetect:yaDetect,yaSdkReady:yaSdkReady,sync:sync,interstit:interstit,grantIap:grantIap,noAds:noAds,IAPN:IAPN,IAPL:IAPL,okDetect:okDetect,okInit:okInit,ok:function(){return OK;},okCallback:okCallback,okShowAd:okShowAd,okInterstit:okInterstit,okBanner:okBanner,okBuy:okBuy,XPROMO:XPROMO,XP_SELF:XP_SELF,xpList:xpList,xpOpen:xpOpen,vkb:function(){return VKB;},tgDetect:tgDetect,tgInit:tgInit,tg:function(){return TG;}};
+ globalThis.FM={VER:VER,act:act,state:function(){return S;},save:save,ITEMS:ITEMS,UNL:UNL,SKL:SKL,QS:QS,ACH:ACH,hamCost:hamCost,anvCost:anvCost,apprCost:apprCost,xpToNext:xpToNext,sellMult:sellMult,relicMult:relicMult,boostMult:boostMult,vkDetect:vkDetect,grantAd:grantAd,showAd:showAd,yaDetect:yaDetect,yaSdkReady:yaSdkReady,sync:sync,interstit:interstit,grantIap:grantIap,noAds:noAds,IAPN:IAPN,IAPL:IAPL,okDetect:okDetect,okInit:okInit,ok:function(){return OK;},okCallback:okCallback,okShowAd:okShowAd,okInterstit:okInterstit,okBanner:okBanner,okBuy:okBuy,tgBuy:tgBuy,TGI:TGI,TGP:TGP,XPROMO:XPROMO,XP_SELF:XP_SELF,xpList:xpList,xpOpen:xpOpen,vkb:function(){return VKB;},tgDetect:tgDetect,tgInit:tgInit,tg:function(){return TG;}};
 }
 </script>
 </body>
