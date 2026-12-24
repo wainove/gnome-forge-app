@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script src="/sdk.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Гномья Кузня</title>
+<style>
+:root{--panel:#241a13;--panel2:#2e2117;--acc:#ff8c3b;--acc2:#ffc46b;--txt:#f4e8d8;--dim:#a08b74}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{height:100%;overflow-x:hidden}
+body{background:linear-gradient(180deg,#1c1410,#100b08 70%);color:var(--txt);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:14px 14px 30px}
+#hdr{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid #3d2c1e;border-radius:14px;padding:10px 14px;font-size:17px;font-weight:600}
+.dim{color:var(--dim)}
+section{background:var(--panel);border:1px solid #3d2c1e;border-radius:14px;padding:14px;margin-top:12px}
+h3{font-size:15px;color:var(--acc2);margin-bottom:8px}
+#anvil{text-align:center;padding:18px 14px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.slot{border:2px solid #3d2c1e;border-radius:12px;padding:10px;background:#1b130e}
+.slot.selon{border-color:var(--acc)}
+.sname{font-size:15px;font-weight:600}
+.iprog{font-size:12px;color:var(--dim);margin-top:4px}
+.bar{height:10px;background:#120d09;border:1px solid #3d2c1e;border-radius:6px;overflow:hidden;margin-top:8px}
+.fill{height:100%;background:linear-gradient(90deg,#c1440e,#ff8c3b,#ffc46b);border-radius:6px;transition:width .12s}
+button{font-family:inherit;border:none;border-radius:12px;cursor:pointer;color:#1c1006;font-weight:700}
+.big{display:block;width:100%;margin-top:14px;padding:18px;font-size:24px;background:linear-gradient(180deg,#ffc46b,#ff8c3b);box-shadow:0 4px 0 #a34d10;letter-spacing:1px}
+.big:active{transform:translateY(3px);box-shadow:0 1px 0 #a34d10}
+.btn{padding:8px 12px;font-size:14px;background:linear-gradient(180deg,#ffd98f,#ffb45e)}
+.ghost{display:block;width:100%;margin-top:10px;padding:10px;font-size:14px;background:transparent;color:var(--acc2);border:1px solid #4a3625}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed #3d2c1e;font-size:15px}
+.row:last-of-type{border-bottom:none}
+.rgrp{display:flex;gap:6px}
+#ovl{position:fixed;inset:0;background:rgba(8,5,3,.75);display:flex;align-items:center;justify-content:center;z-index:10}
+#ovl:empty{display:none}
+.ovbox{background:var(--panel2);border:1px solid #4a3625;border-radius:16px;padding:16px;width:min(94%,440px);text-align:center;max-height:86vh;overflow-y:auto}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #3d2c1e;font-size:14px}
+.skrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed #3d2c1e;font-size:13px;text-align:left}
+.skbr{color:var(--acc2);font-weight:700;margin-top:8px;font-size:13px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0d0906;color:var(--acc2);border:1px solid #4a3625;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:92%;text-align:center}
+#toast:empty{display:none}
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<section id="anvil"></section>
+<section id="master"></section>
+<section id="daily"></section>
+<section id="prest"></section>
+<section id="shop"></section>
+<section id="stock"></section>
+<div id="ovl"></div>
+<div id="toast"></div>
+<script>
+'use strict';
+var VER='0.9.2';
+var SV=6;
+var KEY='gfSave';
+var TICKMS=500;
+var ITEMS=[
+ {n:'Гвоздь',e:'🔩',hits:4,sell:8},
+ {n:'Кинжал',e:'🔪',hits:12,sell:30},
+ {n:'Меч',e:'🗡️',hits:32,sell:110},
+ {n:'Доспех',e:'🛡️',hits:90,sell:400},
+ {n:'Топор',e:'🪓',hits:260,sell:1200},
+ {n:'Трезубец',e:'🔱',hits:750,sell:4000},
+ {n:'Корона',e:'👑',hits:2200,sell:15000},
+ {n:'Драконья чешуя',e:'🐲',hits:6000,sell:60000}
+];
+var UNL=[1,3,5,7,10,13,16,22];
+var SKL={
+ a1:{n:'Тяжёлая головка',d:'Сила удара +1',br:'A',t:1,c:3},
+ a2:{n:'Двойная ковка',d:'Сила удара +1',br:'A',t:2,c:6},
+ a3:{n:'Молот в наковальню',d:'Сила удара +2',br:'A',t:3,c:12},
+ a4:{n:'Гром-молот',d:'Сила удара ×2',br:'A',t:4,c:24},
+ d1:{n:'Щедрый двор',d:'Подмастерья дешевле ×0.5',br:'D',t:1,c:3},
+ d2:{n:'Артель',d:'Подмастерьев до 6',br:'D',t:2,c:6},
+ d3:{n:'Ночная смена',d:'Офлайн-кап 24 ч',br:'D',t:3,c:12},
+ d4:{n:'Большой двор',d:'Наковален до 6',br:'D',t:4,c:24},
+ k1:{n:'Торг',d:'Молот дешевле ×0.8',br:'K',t:1,c:3},
+ k2:{n:'Клеймо гнома',d:'Продажа +10%',br:'K',t:2,c:6},
+ k3:{n:'Гильдия',d:'Продажа +15%',br:'K',t:3,c:12},
+ k4:{n:'Королевский заказ',d:'Продажа +25%',br:'K',t:4,c:24}
+};
+var QS=[
+ {id:'h',n:'Сковать 20 изделий',goal:20,coins:100,xp:100},
+ {id:'c',n:'Нанести 150 ударов',goal:150,coins:200,xp:150},
+ {id:'e',n:'Заработать 500💰',goal:500,coins:300,xp:200}
+];
+var ACH=[
+ {id:'first',n:'Первая ковка',d:'Сковать 1 изделие'},
+ {id:'f50',n:'Мастер',d:'Сковать 50 изделий'},
+ {id:'f500',n:'Легенда наковальни',d:'Сковать 500 изделий'},
+ {id:'tap1k',n:'Тысяча ударов',d:'Нанести 1000 ударов'},
+ {id:'tap10k',n:'Метель молота',d:'Нанести 10000 ударов'},
+ {id:'lvl5',n:'Подмастерье',d:'Достичь 5 уровня'},
+ {id:'lvl10',n:'Кузнец',d:'Достичь 10 уровня'},
+ {id:'e1k',n:'Тысячник',d:'Заработать 1000💰'},
+ {id:'e100k',n:'Богач',d:'Заработать 100000💰'},
+ {id:'full',n:'Полная кузня',d:'Открыть все изделия'}
+];
+/* Кросс-промо портфеля (v0.9.0): u: ссылка на страницу игры (заполняется после публикации),
+   vk: id мини-приложения ВК (если есть; открывается через VKWebAppOpenApp).
+   Свою игру в список не показываем; без u и vk запись скрыта. */
+var XP_SELF='gf';
+var XPROMO=[
+ {id:'gf',e:'🔨',n:'Гномья Кузня',d:'Куй изделия и богатей',u:'',vk:0},
+ {id:'fm',e:'🚜',n:'Иди-Ферма',d:'Сей, собирай, закатывай банки',u:'https://vk.ru/app54993841',vk:54993841},
+ {id:'am',e:'⛏️',n:'Астро-Шахтёр',d:'Космическая шахта-кликер',u:'https://vk.ru/app54989225',vk:54989225},
+ {id:'sb',e:'🛡️',n:'Звёздный Бастион',d:'Оборона базы с ИИ-напарником',u:'',vk:0}
+];
+function xpList(){
+ var r=[];
+ for(var i=0;i<XPROMO.length;i++){
+  var g=XPROMO[i];
+  if(g.id!==XP_SELF&&(g.u||g.vk))r.push(g);
+ }
+ return r;
+}
+function xpOpen(i){
+ var l=xpList();
+ if(!(isFinite(i)&&i>=0&&i<l.length))return false;
+ var g=l[i];
+ try{
+  if(g.vk&&VKB.ok){VKB.b.send('VKWebAppOpenApp',{app_id:g.vk}).catch(function(){});return true;}
+  if(g.u&&typeof window!=='undefined'&&window.open){window.open(g.u,'_blank');return true;}
+ }catch(e){}
+ return false;
+}
+var OV=null;
+var TO=null;
+var AC=null;
+var TID=0;
+var TICK=0;
+var S=null;
+var FS={last:0};
+var ISCD=90000;
+var IAPL=['noads','x2gold','starter'];
+var IAPN={
+ noads:{n:'Убрать рекламу',d:'Без полноэкранной рекламы и баннера'},
+ x2gold:{n:'Золотые руки',d:'Продажа ×2 навсегда'},
+ starter:{n:'Набор подмастерья',d:'+5000💰 и +3🎯'}
+};
+
+function now(){return Date.now();}
+function num(v,min){v=+v;if(!isFinite(v)||v<min)return min;return v;}
+function iNum(v,min){return Math.floor(num(v,min));}
+function hamCost(l){return Math.round(50*Math.pow(2.2,l-1)*((S&&S.sk&&S.sk.k1)?0.8:1));}
+function anvCost(n){return 200*Math.pow(2,n-1);}
+function apprCost(n){return Math.round(500*Math.pow(2,n)*((S&&S.sk&&S.sk.d1)?0.5:1));}
+function xpToNext(l){return Math.round(200*Math.pow(l,1.8));}
+function hammerPower(){
+ var p=S.ham;
+ if(S.sk.a1)p+=1;
+ if(S.sk.a2)p+=1;
+ if(S.sk.a3)p+=2;
+ if(S.sk.a4)p*=2;
+ return p;
+}
+function sellMult(){
+ var m=1;
+ if(S.sk.k2)m+=0.1;
+ if(S.sk.k3)m+=0.15;
+ if(S.sk.k4)m+=0.25;
+ return m*relicMult()*boostMult()*((S.iap&&S.iap.x2gold)?2:1);
+}
+function relicMult(){return 1+0.1*S.relics;}
+function boostMult(){return (S.boost&&now()<S.boost.until)?2:1;}
+function apprMax(){return S.sk.d2?6:3;}
+function anvMax(){return S.sk.d4?6:4;}
+function offCap(){return S.sk.d3?172800:57600;}
+function elById(id){return (typeof document!=='undefined'&&document.getElementById)?document.getElementById(id):null;}
+
+function freshQ(){var a=[];for(var i=0;i<QS.length;i++)a.push({p:0,d:false});return a;}
+function newDaily(){return{day:0,streak:0,qDay:0,claimed:false,x2:false,lastReward:0,lastXp:0,q:freshQ()};}
+function newState(){return{coins:0,anv:[{c:-1,prog:0}],sel:0,appr:0,stock:[0,0,0,0,0,0,0,0],un:[true,false,false,false,false,false,false,false],ham:1,lvl:1,xp:0,sp:0,sk:{},earned:0,hits:0,forged:0,daily:newDaily(),ach:{},mute:false,relics:0,prest:0,iap:{},boost:{until:0,day:0,n:0},offBoost:0,prestAt:0,resetAt:0,offline:null,lastSeen:0};}
+
+function save(){
+ S.lastSeen=now();
+ try{localStorage.setItem(KEY,JSON.stringify({v:SV,coins:S.coins,anv:S.anv,sel:S.sel,appr:S.appr,stock:S.stock,un:S.un,ham:S.ham,lvl:S.lvl,xp:S.xp,sp:S.sp,sk:S.sk,earned:S.earned,hits:S.hits,forged:S.forged,daily:S.daily,ach:S.ach,mute:S.mute,relics:S.relics,prest:S.prest,iap:S.iap,boost:S.boost,offBoost:S.offBoost,lastSeen:S.lastSeen}));}catch(e){}
+ vkCloud();
+ yaCloud();
+}
+
+function load(){
+ var raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+ if(!raw)return null;
+ var j=null;try{j=JSON.parse(raw);}catch(e){}
+ if(!j||typeof j!=='object')return null;
+ var s=newState();
+ s.coins=iNum(j.coins,0);
+ s.ham=iNum(j.ham,1);
+ s.earned=iNum(j.earned,0);
+ s.hits=iNum(j.hits,0);
+ s.forged=iNum(j.forged,0);
+ var lf=iNum(j.lvl,1);
+ s.lvl=(lf>1)?lf:1;
+ s.xp=iNum(j.xp,0);
+ s.sp=iNum(j.sp,0);
+ if(s.sp>9999)s.sp=9999;
+ s.sk={};
+ if(j.sk&&typeof j.sk==='object'){for(var kk in SKL){if(j.sk[kk])s.sk[kk]=1;}}
+ s.un=[true,false,false,false,false,false,false,false];
+ if(j.un&&j.un.length){for(var i=1;i<8;i++){if(j.un[i])s.un[i]=true;}}
+ for(var i2=1;i2<8;i2++){if(s.lvl>=UNL[i2])s.un[i2]=true;}
+ s.stock=[0,0,0,0,0,0,0,0];
+ if(j.stock&&j.stock.length){for(var k=0;k<8;k++){if(k<j.stock.length)s.stock[k]=iNum(j.stock[k],0);}}
+ var arr=[];
+ var amax=(s.sk.d4)?6:4;
+ var apmax=(s.sk.d2)?6:3;
+ if(Array.isArray(j.anv)){
+  for(var a=0;a<Math.min(j.anv.length,amax);a++){
+   var e=j.anv[a];var o2={c:-1,prog:0};
+   if(e&&typeof e==='object'){
+    var ccf=+e.c;var cc=Math.floor(ccf);
+    if(isFinite(ccf)&&cc>=0&&cc<8&&s.un[cc])o2.c=cc;
+    if(o2.c>=0){
+     o2.prog=iNum(e.prog,0);
+     if(o2.prog>=ITEMS[o2.c].hits)o2.prog=ITEMS[o2.c].hits-1;
+    }
+   }
+   arr.push(o2);
+  }
+ }else{
+  var o3={c:-1,prog:0};
+  var cf=+j.cur;var c=Math.floor(cf);
+  if(isFinite(cf)&&c>=0&&c<8&&s.un[c])o3.c=c;
+  if(o3.c>=0){
+   o3.prog=iNum(j.prog,0);
+   if(o3.prog>=ITEMS[o3.c].hits)o3.prog=ITEMS[o3.c].hits-1;
+  }
+  arr=[o3];
+ }
+ if(arr.length===0)arr=[{c:-1,prog:0}];
+ s.anv=arr;
+ var sf=iNum(j.sel,0);
+ s.sel=(sf>=0&&sf<arr.length)?sf:0;
+ var ap=iNum(j.appr,0);
+ if(ap>apmax)ap=apmax;
+ if(ap<0)ap=0;
+ s.appr=ap;
+ s.daily=newDaily();
+ if(j.daily&&typeof j.daily==='object'){
+  s.daily.day=iNum(j.daily.day,0);
+  s.daily.streak=iNum(j.daily.streak,0);
+  s.daily.qDay=iNum(j.daily.qDay,0);
+  s.daily.claimed=!!j.daily.claimed;
+  s.daily.x2=!!j.daily.x2;
+  s.daily.lastReward=iNum(j.daily.lastReward,0);
+  s.daily.lastXp=iNum(j.daily.lastXp,0);
+  var jq=(Array.isArray(j.daily.q))?j.daily.q:[];
+  var qmap={};
+  for(var q3=0;q3<jq.length;q3++){
+   if(jq[q3]&&typeof jq[q3]==='object'&&jq[q3].id){
+    qmap[String(jq[q3].id)]={p:iNum(jq[q3].p,0),d:!!jq[q3].d};
+   }
+  }
+  var qarr=[];
+  for(var q4=0;q4<QS.length;q4++){
+   var src=qmap[QS[q4].id];
+   if(src)qarr.push({p:Math.min(src.p,QS[q4].goal),d:src.d});
+   else qarr.push({p:0,d:false});
+  }
+  s.daily.q=qarr;
+ }
+ s.ach={};
+ if(j.ach&&typeof j.ach==='object'){
+  for(var ak=0;ak<ACH.length;ak++){if(j.ach[ACH[ak].id])s.ach[ACH[ak].id]=1;}
+ }
+ s.mute=!!j.mute;
+ s.relics=iNum(j.relics,0);
+ if(s.relics>99999)s.relics=99999;
+ s.prest=iNum(j.prest,0);
+ s.iap={};
+ if(j.iap&&typeof j.iap==='object'){
+  for(var ik=0;ik<IAPL.length;ik++){if(j.iap[IAPL[ik]])s.iap[IAPL[ik]]=1;}
+ }
+ s.boost={until:0,day:0,n:0};
+ if(j.boost&&typeof j.boost==='object'){
+  s.boost.until=iNum(j.boost.until,0);
+  s.boost.day=iNum(j.boost.day,0);
+  s.boost.n=Math.min(3,iNum(j.boost.n,0));
+ }
+ s.offBoost=j.offBoost?1:0;
+ var ls=+j.lastSeen;
+ s.lastSeen=(isFinite(ls)&&ls>0)?ls:now();
+ return s;
+}
+
+function applyOffline(s,nowT){
+ var D=nowT-(s.lastSeen||nowT);
+ if(D<60000||s.appr<=0)return;
+ var cycles=Math.floor(D/TICKMS);
+ var cap=offCap();
+ if(cycles>cap)cycles=cap;
+ var pw=hammerPower();
+ var ob=s.offBoost?2:1;
+ var u=0;
+ for(var i=0;i<s.anv.length;i++){
+  var a=s.anv[i];
+  if(a.c<0)continue;
+  var rank=0;
+  for(var k=0;k<i;k++){if(s.anv[k].c>=0)rank++;}
+  if(rank>=s.appr)continue;
+  var it=ITEMS[a.c];
+  var tot=a.prog+cycles*pw*ob;
+  var pol=Math.floor(tot/it.hits);
+  s.hits+=cycles;
+  a.prog=tot%it.hits;
+  qProg('h',pol);
+  qProg('c',cycles);
+  if(pol>0){
+   s.stock[a.c]+=pol;s.forged+=pol;u+=pol;
+  }
+ }
+ if(u>0){
+  if(ob)s.offBoost=0;
+  s.offline={u:u,d:D};
+ }
+}
+
+function sfx(type){
+ if(S&&S.mute)return;
+ var C=(typeof globalThis!=='undefined')?(globalThis.AudioContext||globalThis.webkitAudioContext):null;
+ if(!C)return;
+ try{
+  if(!AC)AC=new C();
+  var P={hit:[220,.06,.15],done:[440,.15,.2],coin:[660,.1,.15],lvl:[550,.2,.2],ach:[880,.3,.25],day:[770,.2,.2],skill:[500,.15,.2]};
+  var pr=P[type]||P.hit;
+  var o=AC.createOscillator(),g=AC.createGain();
+  o.type='triangle';o.frequency.value=pr[0];
+  g.gain.setValueAtTime(pr[2],AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+pr[1]);
+  o.connect(g);g.connect(AC.destination);
+  o.start();o.stop(AC.currentTime+pr[1]);
+ }catch(e){}
+}
+
+function dayKey(){return Math.floor(now()/86400000);}
+
+function checkDaily(){
+ var dk=dayKey();
+ if(S.daily.qDay!==dk){
+  S.daily.qDay=dk;
+  S.daily.q=freshQ();
+  S.daily.claimed=false;
+  S.daily.x2=false;
+  S.daily.lastReward=0;
+  S.daily.lastXp=0;
+ }
+}
+
+/* ===== VK Bridge (лениво, паттерн fm v0.6 / astro v0.16.1) ===== */
+var VKB={ok:false,lastCloud:0};
+function vkDetect(){
+ try{
+  if(typeof location==='undefined'||!location||!location.search)return false;
+  var q=String(location.search);
+  return q.indexOf('vk_apps=')>=0||q.indexOf('vk_app_id=')>=0;
+ }catch(e){return false;}
+}
+function vkInit(){
+ if(!vkDetect())return;
+ try{
+  if(typeof document==='undefined'||!document.createElement)return;
+  var sc=document.createElement('script');
+  sc.src='https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js';
+  sc.onload=function(){
+   try{
+    var b=(typeof globalThis!=='undefined')?globalThis.vkBridge:null;
+    if(!b)return;
+    VKB.b=b;VKB.ok=true;
+    b.send('VKWebAppInit',{}).catch(function(){});
+   }catch(e){}
+  };
+  (document.head||document.body).appendChild(sc);
+ }catch(e){}
+}
+function vkCloud(){
+ if(!VKB.ok)return;
+ if(now()-VKB.lastCloud<30000)return;
+ VKB.lastCloud=now();
+ try{
+  var raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  if(raw)VKB.b.send('VKWebAppStorageSet',{key:KEY,value:raw}).catch(function(){});
+ }catch(e){}
+}
+function grantAd(id){
+ var ad=String(id);
+ if(ad==='boost'){
+  if(boostMult()>1){toast('Буст уже активен ×2');render();return;}
+  var bdk=dayKey();
+  if(S.boost.day!==bdk)S.boost.n=0;
+  if(S.boost.n>=3){toast('Лимит: 3 раза в день');render();return;}
+  S.boost={until:now()+1800000,day:bdk,n:S.boost.n+1};
+  toast('📺 ×2 доход на 30 минут!');
+  sfx('day');save();render();return;
+ }
+ if(ad==='inst'){
+  var made=0;
+  for(var ii=0;ii<S.anv.length;ii++){
+   var av=S.anv[ii];
+   if(av.c<0)continue;
+   S.stock[av.c]++;S.forged++;av.prog=0;
+   qProg('h',1);
+   made++;
+  }
+  if(made===0){toast('Нет изделий на наковальнях');render();return;}
+  toast('⚡ Мгновенно сковано: '+made+'!');
+  sfx('done');save();render();return;
+ }
+ if(ad==='off'){
+  S.offBoost=1;
+  toast('📺 Оффлайн-доход ×2 (однократно)');
+  save();render();return;
+ }
+ if(ad==='dailyx2'){
+  if(!S.daily.claimed||S.daily.lastReward<=0){toast('Сначала забери бонус дня 🎁');render();return;}
+  if(S.daily.x2){toast('Бонус уже удвоен');render();return;}
+  S.daily.x2=true;
+  S.coins+=S.daily.lastReward;
+  S.xp+=S.daily.lastXp;
+  checkLvl();
+  toast('📺 Бонус дня ×2: +'+S.daily.lastReward+'💰');
+  sfx('coin');save();render();return;
+ }
+}
+function showAd(id){
+ if(VKB.ok){
+  try{
+   VKB.b.send('VKWebAppShowNativeAds',{ad_format:'reward'}).then(function(r){
+    if(r&&r.result)grantAd(id);
+    else toast('Реклама недоступна');
+   }).catch(function(){toast('Реклама недоступна');});
+   return;
+  }catch(e){}
+ }
+ if(OK.ready){
+  okShowAd(id);
+  return;
+ }
+ if(YS.ok){
+  try{
+   YS.sdk.adv.showRewardedVideo({callbacks:{
+    onRewarded:function(){grantAd(id);},
+    onError:function(){toast('Реклама недоступна');},
+    onClose:function(){}
+   }});
+   return;
+  }catch(e){}
+ }
+ grantAd(id);
+}
+
+/* ===== Telegram Mini App (лениво, паттерн vk v0.6; serverless-хостинг tgcloud) ===== */
+var TG={ok:false,wa:null,script:false};
+function tgDetect(){
+ try{
+  if(typeof location==='undefined'||!location)return false;
+  var q=String(location.search||'')+'&'+String(location.hash||'').replace(/^#/,'');
+  return q.indexOf('tgWebAppData=')>=0||q.indexOf('tgWebAppVersion=')>=0;
+ }catch(e){return false;}
+}
+function tgInit(){
+ if(TG.script||!tgDetect())return;
+ try{
+  if(typeof document==='undefined'||!document.createElement)return;
+  TG.script=true;
+  var sc=document.createElement('script');
+  sc.src='https://telegram.org/js/telegram-web-app.js';
+  sc.onload=function(){
+   try{
+    var wa=(typeof globalThis!=='undefined'&&globalThis.Telegram&&globalThis.Telegram.WebApp)?globalThis.Telegram.WebApp:null;
+    if(!wa)return;
+    TG.wa=wa;TG.ok=true;
+    if(wa.ready)try{wa.ready();}catch(e1){}
+    if(wa.expand)try{wa.expand();}catch(e2){}
+   }catch(e){}
+  };
+  (document.head||document.body).appendChild(sc);
+ }catch(e){}
+}
+
+/* ===== Yandex Games SDK (лениво, паттерн fm v0.6.2) ===== */
+var YS={ok:false,sdk:null,player:null,lastCloud:0};
+function yaDetect(){
+ try{
+  if(typeof location==='undefined'||!location)return false;
+  var pr=String(location.protocol||'');
+  if(pr!=='http:'&&pr!=='https:')return false;
+  if(vkDetect())return false;
+  if(okDetect())return false;
+  if(typeof globalThis==='undefined'||!globalThis.YaGames)return false;
+  return true;
+ }catch(e){return false;}
+}
+function yaSdkReady(){
+ if(!yaDetect())return Promise.resolve(false);
+ if(YS.ok)return Promise.resolve(true);
+ try{
+  return globalThis.YaGames.init().then(function(sdk){
+   YS.ok=true;YS.sdk=sdk;
+   try{
+    if(sdk.features&&sdk.features.LoadingAPI&&sdk.features.LoadingAPI.ready)sdk.features.LoadingAPI.ready();
+    if(sdk.features&&sdk.features.GameplayAPI&&sdk.features.GameplayAPI.start)sdk.features.GameplayAPI.start();
+   }catch(e2){}
+   if(sdk.getPlayer){
+    return sdk.getPlayer({scopes:false}).then(function(pl){
+     YS.player=pl;yaBanner();return true;
+    }).catch(function(){yaBanner();return true;});
+   }
+   yaBanner();
+   return true;
+  }).catch(function(){return false;});
+ }catch(e){return Promise.resolve(false);}
+}
+function yaCloud(){
+ if(!YS.ok||!YS.player)return;
+ if(now()-YS.lastCloud<30000)return;
+ YS.lastCloud=now();
+ try{
+  var raw=null;try{raw=localStorage.getItem(KEY);}catch(e){}
+  if(raw)YS.player.setData({gfSave:raw}).catch(function(){});
+ }catch(e){}
+}
+function yaBindLifecycle(){
+ try{
+  if(typeof document==='undefined'||!document.addEventListener)return;
+  document.addEventListener('visibilitychange',function(){
+   try{
+    if(!YS.ok||!YS.sdk||!YS.sdk.features||!YS.sdk.features.GameplayAPI)return;
+    if(document.hidden)YS.sdk.features.GameplayAPI.stop();
+    else YS.sdk.features.GameplayAPI.start();
+   }catch(e){}
+  });
+ }catch(e){}
+}
+
+/* ===== Interstitial + sticky-баннер + платежи Яндекса (v0.7) ===== */
+function noAds(){return !!(S&&S.iap&&S.iap.noads);}
+function interstit(){
+ if(noAds())return 'noads';
+ if(now()-FS.last<ISCD)return 'cooldown';
+ FS.last=now();
+ if(OK.ready)return okInterstit();
+ if(!(YS.ok&&YS.sdk&&YS.sdk.adv&&YS.sdk.adv.showFullscreenAdv))return 'nosdk';
+ try{
+  var wasMuted=S.mute;
+  YS.sdk.adv.showFullscreenAdv({callbacks:{
+   onOpen:function(){try{S.mute=true;render();}catch(e){}},
+   onClose:function(){try{S.mute=wasMuted;render();}catch(e){}},
+   onError:function(){}
+  }});
+  return 'shown';
+ }catch(e){return 'nosdk';}
+}
+function yaBanner(){
+ if(!YS.ok||!YS.sdk||!YS.sdk.adv)return;
+ if(noAds()){
+  try{var h=YS.sdk.adv.hideBannerAdv();if(h&&h.catch)h.catch(function(){});}catch(e){}
+  return;
+ }
+ try{var p=YS.sdk.adv.showBannerAdv();if(p&&p.catch)p.catch(function(){});}catch(e){}
+}
+function grantIap(id){
+ var iid=String(id);
+ if(!IAPN[iid])return false;
+ if(S.iap[iid])return false;
+ S.iap[iid]=1;
+ if(iid==='starter'){S.coins+=5000;S.sp+=3;}
+ if(iid==='noads'){yaBanner();okBanner();}
+ toast('🛒 Куплено: '+IAPN[iid].n+'!');
+ sfx('lvl');save();render();
+ return true;
+}
+function yaBuy(id){
+ var iid=String(id);
+ if(!IAPN[iid]){return;}
+ if(S.iap[iid]){toast('Уже куплено');render();return;}
+ if(YS.ok&&YS.sdk&&YS.sdk.getPayments){
+  try{
+   YS.sdk.getPayments({signed:false}).then(function(pay){
+    try{
+     pay.purchase({id:iid}).then(function(){grantIap(iid);}).catch(function(){toast('Покупка не удалась');render();});
+    }catch(e){toast('Покупка недоступна');render();}
+   }).catch(function(){toast('Покупка недоступна');render();});
+   return;
+  }catch(e){}
+ }
+ toast('Покупки доступны в Яндекс Играх');
+ render();
+}
+
+/* ===== OK FAPI (лениво, v0.8; JS SDK api.ok.ru/js/fapi5.js) ===== */
+var OK={ready:false,busy:false,loaded:false,pending:null,prevMute:false,banShown:false};
+var OKP={noads:100,x2gold:150,starter:50};
+function okDetect(){
+ try{
+  if(typeof location==='undefined'||!location||!location.search)return false;
+  var q=String(location.search);
+  return q.indexOf('api_server=')>=0&&q.indexOf('apiconnection=')>=0;
+ }catch(e){return false;}
+}
+function okCallback(method,result,data){
+ var m=String(method||''),r=String(result||''),d=String(data||'');
+ if(m==='loadAd'){
+  if(d==='ready'){
+   OK.loaded=true;
+   try{FAPI.UI.showLoadedAd();}catch(e){OK.busy=false;OK.pending=null;toast('Реклама недоступна');render();}
+  }else{
+   OK.busy=false;OK.pending=null;
+   if(d==='empty'||d==='disabled'||d==='initialization_error')toast('Реклама недоступна');
+   render();
+  }
+  return;
+ }
+ if(m==='showLoadedAd'){
+  OK.busy=false;
+  var id=OK.pending;OK.pending=null;
+  if(r==='ok'&&(d==='complete'||d==='ad_shown')){if(id)grantAd(id);}
+  else if(d==='skip'){toast('Награда не получена: реклама пропущена');}
+  render();return;
+ }
+ if(m==='showAd'){
+  if(d==='ad_prepared'||d==='ready'){OK.prevMute=!!S.mute;S.mute=true;render();}
+  else{S.mute=OK.prevMute;OK.busy=false;render();}
+  return;
+ }
+ if(m==='requestBannerAds'){
+  if(r==='ok'){try{FAPI.invokeUIMethod('showBannerAds');OK.banShown=true;}catch(e){}}
+  return;
+ }
+ if(m==='showPayment'){
+  OK.busy=false;
+  var iid=OK.pending;OK.pending=null;
+  if(r==='ok'&&iid){grantIap(iid);}
+  else{toast('Покупка не завершена');}
+  render();return;
+ }
+}
+function okInit(){
+ if(!okDetect())return;
+ try{
+  if(typeof globalThis!=='undefined'){
+   globalThis.API_CALLBACK=okCallback;
+   globalThis.api_callback=okCallback;
+  }
+ }catch(e){}
+ try{
+  if(typeof document==='undefined'||!document.createElement)return;
+  var start=function(){
+   try{
+    if(typeof FAPI==='undefined'||!FAPI.init)return;
+    var rp=(FAPI.Util&&FAPI.Util.getRequestParameters)?FAPI.Util.getRequestParameters():{};
+    FAPI.init(rp['api_server'],rp['apiconnection'],
+     function(){OK.ready=true;okBanner();},
+     function(){});
+   }catch(e){}
+  };
+  if(typeof FAPI!=='undefined'){start();return;}
+  var sc=document.createElement('script');
+  sc.src='https://api.ok.ru/js/fapi5.js';
+  sc.onload=start;sc.onerror=function(){};
+  (document.head||document.body).appendChild(sc);
+ }catch(e){}
+}
+function okBanner(){
+ if(!OK.ready)return;
+ if(noAds()){try{FAPI.invokeUIMethod('hideBannerAds');}catch(e){}return;}
+ try{FAPI.invokeUIMethod('requestBannerAds');}catch(e){}
+}
+function okShowAd(id){
+ if(!OK.ready||OK.busy)return;
+ OK.busy=true;OK.loaded=false;OK.pending=String(id);
+ try{FAPI.UI.loadAd();}catch(e){OK.busy=false;OK.pending=null;grantAd(id);}
+}
+function okInterstit(){
+ if(!OK.ready||OK.busy)return 'nosdk';
+ OK.busy=true;OK.prevMute=!!S.mute;
+ try{FAPI.UI.showAd();return 'shown';}catch(e){OK.busy=false;return 'nosdk';}
+}
+function okBuy(id){
+ var iid=String(id);
+ if(!IAPN[iid])return;
+ if(S.iap[iid]){toast('Уже куплено');render();return;}
+ if(!OK.ready){toast('Покупки доступны в ОК');render();return;}
+ OK.pending=iid;OK.busy=true;
+ try{
+  FAPI.UI.showPayment(IAPN[iid].n,IAPN[iid].d,iid,OKP[iid]||50,null,null,'ok','true');
+ }catch(e){OK.busy=false;OK.pending=null;toast('Покупки недоступны');render();}
+}
+
+function qProg(id,delta){
+ for(var i=0;i<QS.length;i++){
+  var q2=QS[i];
+  if(q2.id!==id)continue;
+  var st=S.daily.q[i];
+  if(!st||st.d)return;
+  st.p+=delta;
+  if(st.p>=q2.goal){
+   st.p=q2.goal;st.d=true;
+   S.coins+=q2.coins;S.xp+=q2.xp;
+   checkLvl();
+   toast('📋 Задание: '+q2.n+'! +'+q2.coins+'💰');
+   sfx('day');
+  }
+  return;
+ }
+}
+
+function achCheck(){
+ if(!S)return false;
+ var got=[];
+ if(!S.ach.first&&S.forged>=1)got.push('first');
+ if(!S.ach.f50&&S.forged>=50)got.push('f50');
+ if(!S.ach.f500&&S.forged>=500)got.push('f500');
+ if(!S.ach.tap1k&&S.hits>=1000)got.push('tap1k');
+ if(!S.ach.tap10k&&S.hits>=10000)got.push('tap10k');
+ if(!S.ach.lvl5&&S.lvl>=5)got.push('lvl5');
+ if(!S.ach.lvl10&&S.lvl>=10)got.push('lvl10');
+ if(!S.ach.e1k&&S.earned>=1000)got.push('e1k');
+ if(!S.ach.e100k&&S.earned>=100000)got.push('e100k');
+ if(!S.ach.full&&S.un.indexOf(false)<0)got.push('full');
+ for(var i=0;i<got.length;i++){S.ach[got[i]]=1;}
+ if(got.length>0){
+  var nm=got[got.length-1];
+  for(var k2=0;k2<ACH.length;k2++){if(ACH[k2].id===nm)nm=ACH[k2].n;}
+  toast('🏆 '+nm+'!');
+  sfx('ach');
+ }
+ return got.length>0;
+}
+
+function fmtDur(D){
+ var h=Math.floor(D/3600000);
+ var m=Math.floor((D%3600000)/60000);
+ return h+' ч '+m+' мин';
+}
+
+function toast(m){
+ var el=elById('toast');if(el)el.innerHTML=m;
+ if(typeof clearTimeout==='function'){try{clearTimeout(TO);}catch(e){}}
+ if(typeof setTimeout==='function'){try{TO=setTimeout(function(){var t=elById('toast');if(t)t.innerHTML='';},2200);}catch(e){}}
+}
+
+function render(){
+ var h=elById('hdr');
+ var xpb='';
+ if(xpList().length)xpb='<button class="btn" style="padding:2px 8px" onclick="act(\'xpromo\')" title="Наши игры">🎮</button>';
+ if(h)h.innerHTML='<span>💰 '+S.coins+' ⭐ '+S.lvl+'</span><span>🔨 Молот ур. '+S.ham+' 👷 '+S.appr+' '+xpb+'<button class="btn" style="padding:2px 8px" onclick="act(\'mute\')">'+(S.mute?'🔇':'🔊')+'</button></span>';
+ var ael=elById('anvil');
+ if(ael){
+  var cards='';
+  for(var i=0;i<S.anv.length;i++){
+   var a=S.anv[i];
+   var on=(i===S.sel);
+   var nm2=a.c>=0?ITEMS[a.c].e+' '+ITEMS[a.c].n:'Пусто';
+   var pc2=a.c>=0?Math.min(100,Math.round(100*a.prog/ITEMS[a.c].hits)):0;
+   var pg2=a.c>=0?a.prog+' / '+ITEMS[a.c].hits:'выбери изделие';
+   cards+='<div class="slot'+(on?' selon':'')+'" onclick="act(\'sel\','+i+')">'
+    +'<div class="sname">'+nm2+'</div>'
+    +'<div class="bar"><div class="fill" style="width:'+pc2+'%"></div></div>'
+    +'<div class="iprog">'+pg2+'</div></div>';
+  }
+  ael.innerHTML='<h3>⚒️ Наковальни</h3><div class="slots">'+cards+'</div>'
+   +'<button class="big" onclick="act(\'hit\')">🔨 БЕЙ!</button>'
+   +'<button class="ghost" onclick="act(\'pick\')">Выбрать изделие для наковальни '+(S.sel+1)+'</button>';
+ }
+ var ma=elById('master');
+ if(ma){
+  var hcost=hamCost(S.ham);
+  var rows='<h3>🛠️ Мастерская</h3>'
+   +'<div class="row"><span>⭐ Ур. '+S.lvl+' · опыт '+S.xp+'/'+xpToNext(S.lvl)+'</span><button class="btn" onclick="act(\'skl\')">Навыки ('+S.sp+'🎯)</button></div>'
+   +'<div class="row"><span>🔨 Молот ур. '+S.ham+' (сила удара: '+hammerPower()+')</span><button class="btn" onclick="act(\'upHam\')">Улучшить '+hcost+'💰</button></div>'
+   +'<div class="row"><span>👷 Подмастерья: '+S.appr+'/'+apprMax()+' (удар/тик каждый)</span>'
+   +(S.appr<apprMax()?'<button class="btn" onclick="act(\'hire\')">Нанять '+apprCost(S.appr)+'💰</button>':'<span class="dim">макс</span>')+'</div>'
+   +'<div class="row"><span>⚒️ Наковальни: '+S.anv.length+'/'+anvMax()+'</span>'
+   +(S.anv.length<anvMax()?'<button class="btn" onclick="act(\'buyAnvil\')">Купить '+anvCost(S.anv.length)+'💰</button>':'<span class="dim">макс</span>')+'</div>';
+  ma.innerHTML=rows;
+ }
+ var de=elById('daily');
+ if(de){
+  var drows='<h3>🎁 Ежедневка</h3>'
+   +'<div class="row"><span>Серия: '+S.daily.streak+' дн.</span>'
+   +(S.daily.claimed?(S.daily.x2?'<span class="dim">Забрано ✔ (×2)</span>':(S.daily.lastReward>0?'<button class="btn" onclick="act(\'ad\',\'dailyx2\')">Удвоить 📺</button>':'<span class="dim">Забрано ✔</span>')):'<button class="btn" onclick="act(\'daily\')">Забрать 🎁</button>')+'</div>';
+  for(var qi=0;qi<QS.length;qi++){
+   var qq=QS[qi];var qst=S.daily.q[qi];
+   if(!qst)continue;
+   drows+='<div class="row"><span>'+(qst.d?'✅ ':'📋 ')+qq.n+': '+Math.min(qst.p,qq.goal)+'/'+qq.goal+'</span><span class="dim">+'+qq.coins+'💰</span></div>';
+  }
+  drows+='<div class="row"><span>🏆 Ачивки: '+Object.keys(S.ach).length+'/10</span><button class="btn" onclick="act(\'ach\')">Список</button></div>';
+  de.innerHTML=drows;
+ }
+ var pe=elById('prest');
+ if(pe){
+  var canP=S.earned>=1000000;
+  var nw2=Math.floor(Math.sqrt(S.earned/1000000));
+  var pr='<h3>🌟 Легенда кузни</h3>'
+   +'<div class="row"><span>Реликвии: '+S.relics+' (+'+(Math.round((relicMult()-1)*100))+'% к продаже)</span><span class="dim">престижей: '+S.prest+'</span></div>'
+   +'<div class="row"><span>За сезон заработано: '+S.earned+'💰</span>'
+   +(canP?'<button class="btn" onclick="act(\'prest\')">В легенду! +'+nw2+'🌟</button>':'<span class="dim">1 000 000💰 для легенды</span>')+'</div>'
+   +'<h3>📺 Бонусы</h3>'
+   +'<div class="row"><span>'+(boostMult()>1?'🔥 ×2 доход активен':'×2 доход на 30 мин ('+S.boost.n+'/3 сегодня)')+'</span><button class="btn" onclick="act(\'ad\',\'boost\')">Смотреть 📺</button></div>'
+   +'<div class="row"><span>⚡ Мгновенная ковка всех наковален</span><button class="btn" onclick="act(\'ad\',\'inst\')">Смотреть 📺</button></div>'
+   +'<div class="row"><span>'+(S.offBoost?'✅ следующий офлайн ×2':'🛌 Оффлайн-доход ×2 (однократно)')+'</span><button class="btn" onclick="act(\'ad\',\'off\')">Смотреть 📺</button></div>';
+  pe.innerHTML=pr;
+ }
+ var shp=elById('shop');
+ if(shp){
+  var srows='<h3>🏪 Лавка</h3>';
+  for(var si=0;si<IAPL.length;si++){
+   var sid=IAPL[si];
+   var own=!!S.iap[sid];
+   srows+='<div class="row"><span><b>'+IAPN[sid].n+'</b><br><span class="dim">'+IAPN[sid].d+'</span></span>'
+    +(own?'<span class="dim">✔</span>':'<button class="btn" onclick="act(\'buy\',\''+sid+'\')">Купить</button>')+'</div>';
+  }
+  shp.innerHTML=srows;
+ }
+ var st=elById('stock');
+ if(st){
+  var rows2='';
+  for(var q=0;q<8;q++){
+   if(!S.un[q])continue;
+   var x=ITEMS[q];
+   rows2+='<div class="row"><span>'+x.e+' '+x.n+' × '+S.stock[q]+'</span><span class="rgrp">'
+    +(S.stock[q]>0?'<button class="btn" onclick="act(\'sell\','+q+')">Продать '+Math.round(x.sell*sellMult())+'💰</button>':'')
+    +'</span></div>';
+  }
+  var tot=0;for(var t=0;t<8;t++)tot+=S.stock[t]*Math.round(ITEMS[t].sell*sellMult());
+  st.innerHTML='<h3>📦 Склад</h3>'+rows2
+   +(tot>0?'<button class="ghost" onclick="act(\'sellAll\')">Продать всё ('+tot+'💰)</button>':'<div class="dim iprog" style="text-align:center">Пусто</div>');
+ }
+ var o=elById('ovl');
+ if(o){
+  if(OV&&OV.mode==='ach'){
+   var atxt='<div class="ovbox"><h3>🏆 Ачивки ('+Object.keys(S.ach).length+'/10)</h3>';
+   for(var ai=0;ai<ACH.length;ai++){
+    var a4=ACH[ai];
+    atxt+='<div class="prow"><span'+(S.ach[a4.id]?'':' class="dim"')+'>'+(S.ach[a4.id]?'🏆 ':'🔒 ')+a4.n+'</span><span class="dim">'+a4.d+'</span></div>';
+   }
+   atxt+='<button class="ghost" onclick="OV=null;render()">Закрыть</button></div>';
+   o.innerHTML=atxt;
+  }else if(OV&&OV.mode==='off'&&S.offline){
+   o.innerHTML='<div class="ovbox"><h3>Пока вас не было</h3>'
+    +'<p>Время: '+fmtDur(S.offline.d)+'</p>'
+    +'<p style="margin-top:8px">👷 Подмастерья сковали <b>'+S.offline.u+'</b> изделий на склад!</p>'
+    +'<button class="ghost" onclick="act(\'offOk\')">Отлично!</button></div>';
+  }else if(OV&&OV.mode==='skl'){
+   var brs={A:'🔨 Молот',D:'🏰 Двор',K:'💰 Торговля'};
+   var txt='<div class="ovbox"><h3>🌳 Навыки (🎯 '+S.sp+')</h3>';
+   var cur='';
+   for(var s2 in SKL){
+    var sk=SKL[s2];
+    if(sk.br!==cur){cur=sk.br;txt+='<div class="skbr">'+brs[cur]+'</div>';}
+    var own=!!S.sk[s2];
+    var prev=sk.br.toLowerCase()+(sk.t-1);
+    var locked=(sk.t>1&&!S.sk[prev]);
+    var btn=own?'<span class="dim">✔ изучен</span>':(locked?'<span class="dim">нужен ярус '+(sk.t-1)+'</span>':'<button class="btn" onclick="act(\'skill\',\''+s2+'\')">Изучить '+sk.c+'🎯</button>');
+    txt+='<div class="skrow"><span><b>'+sk.n+'</b><br><span class="dim">'+sk.d+'</span></span>'+btn+'</div>';
+   }
+   txt+='<button class="ghost" onclick="OV=null;render()">Закрыть</button></div>';
+   o.innerHTML=txt;
+  }else if(OV&&OV.mode==='pick'){
+   var pr='';
+   for(var p=0;p<8;p++){
+    var y=ITEMS[p];
+    if(S.un[p])pr+='<div class="prow"><span>'+y.e+' '+y.n+' ('+y.hits+' уд., '+Math.round(y.sell*sellMult())+'💰)</span><button class="btn" onclick="act(\'choose\','+p+')">Ковать</button></div>';
+    else pr+='<div class="prow"><span class="dim">'+y.e+' '+y.n+' ('+y.hits+' уд., '+y.sell+'💰)</span><span class="dim">Ур. '+UNL[p]+' 🔒</span></div>';
+   }
+   o.innerHTML='<div class="ovbox"><h3>Что куем на наковальне '+(S.sel+1)+'?</h3>'+pr+'<button class="ghost" onclick="OV=null;render()">Закрыть</button></div>';
+  }else if(OV&&OV.mode==='xp'){
+   var xl=xpList();
+   var xt='<div class="ovbox"><h3>🎮 Наши игры</h3>';
+   for(var xi=0;xi<xl.length;xi++){
+    xt+='<div class="prow"><span>'+xl[xi].e+' <b>'+xl[xi].n+'</b><br><span class="dim">'+xl[xi].d+'</span></span><button class="btn" onclick="act(\'xpgo\','+xi+')">Играть</button></div>';
+   }
+   xt+='<button class="ghost" onclick="OV=null;render()">Закрыть</button></div>';
+   o.innerHTML=xt;
+  }else{o.innerHTML='';}
+ }
+}
+
+function unlockCheck(){
+ var opened=[];
+ for(var c=1;c<8;c++){
+  if(!S.un[c]&&S.lvl>=UNL[c]){S.un[c]=true;opened.push(c);}
+ }
+ return opened;
+}
+
+function checkLvl(){
+ var ups=0;
+ while(S.xp>=xpToNext(S.lvl)){
+  S.xp-=xpToNext(S.lvl);
+  S.lvl++;S.sp++;ups++;
+ }
+ if(ups>0){
+  toast('⭐ Уровень '+S.lvl+'!');
+  var op=unlockCheck();
+  if(op.length>0)toast('Открыто: '+ITEMS[op[0]].n+'!');
+ }
+}
+
+function doHit(i){
+ var a=S.anv[i];
+ a.prog+=hammerPower();S.hits++;
+ qProg('c',1);
+ if(a.prog>=ITEMS[a.c].hits){
+  S.stock[a.c]++;S.forged++;a.prog=0;
+  qProg('h',1);
+  sfx('done');
+  return true;
+ }
+ return false;
+}
+
+function apprenticesTick(){
+ if(S.appr<=0)return;
+ var left=S.appr;
+ for(var i=0;i<S.anv.length&&left>0;i++){
+  var a=S.anv[i];
+  if(a.c<0)continue;
+  doHit(i);
+  left--;
+ }
+}
+
+function actRaw(name,val){
+ if(name==='hit'){
+  var a=S.anv[S.sel];
+  if(a.c<0){toast('Сначала выбери изделие ⚒️');render();return;}
+  if(doHit(S.sel))toast('Готово: '+ITEMS[a.c].n+'!');
+  render();return;
+ }
+ if(name==='sel'){
+  var i2=Math.floor(+val);
+  if(!(isFinite(i2)&&i2>=0&&i2<S.anv.length))return;
+  S.sel=i2;render();return;
+ }
+ if(name==='pick'){
+  OV=(OV&&OV.mode==='pick')?null:{mode:'pick'};
+  render();return;
+ }
+ if(name==='skl'){
+  OV=(OV&&OV.mode==='skl')?null:{mode:'skl'};
+  render();return;
+ }
+ if(name==='skill'){
+  var id=String(val);
+  if(!SKL[id])return;
+  if(S.sk[id])return;
+  var sk=SKL[id];
+  var prev=sk.br.toLowerCase()+(sk.t-1);
+  if(sk.t>1&&!S.sk[prev]){toast('Сначала изучи ярус '+(sk.t-1));render();return;}
+  if(S.sp<sk.c){toast('Не хватает 🎯 ('+sk.c+')');render();return;}
+  S.sp-=sk.c;S.sk[id]=1;
+  toast('Изучено: '+sk.n+'!');
+  save();render();return;
+ }
+ if(name==='choose'){
+  var c=+val;c=Math.floor(c);
+  if(!(isFinite(c)&&c>=0&&c<8)){toast('Нет такого изделия');return;}
+  if(!S.un[c]){toast('Откроется на уровне '+UNL[c]+' 🔒');render();return;}
+  var a2=S.anv[S.sel];
+  if(a2.c===c){OV=null;render();return;}
+  a2.c=c;a2.prog=0;OV=null;save();render();return;
+ }
+ if(name==='upHam'){
+  var cost=hamCost(S.ham);
+  if(S.coins<cost){toast('Не хватает '+(cost-S.coins)+'💰');render();return;}
+  S.coins-=cost;S.ham++;
+  toast('Молот ур. '+S.ham+'! Сила удара: '+hammerPower());
+  save();render();return;
+ }
+ if(name==='hire'){
+  if(S.appr>=apprMax())return;
+  var ac=apprCost(S.appr);
+  if(S.coins<ac){toast('Не хватает '+(ac-S.coins)+'💰');render();return;}
+  S.coins-=ac;S.appr++;
+  toast('Подмастерье нанят! 👷');
+  save();render();return;
+ }
+ if(name==='buyAnvil'){
+  if(S.anv.length>=anvMax())return;
+  var bc=anvCost(S.anv.length);
+  if(S.coins<bc){toast('Не хватает '+(bc-S.coins)+'💰');render();return;}
+  S.coins-=bc;S.anv.push({c:-1,prog:0});
+  toast('Новая наковальня! ⚒️');
+  save();render();return;
+ }
+ if(name==='daily'){
+  checkDaily();
+  if(S.daily.claimed){toast('Сегодня уже забрано 🎁');render();return;}
+  var dk2=dayKey();
+  S.daily.streak=(S.daily.day===dk2-1)?S.daily.streak+1:1;
+  if(S.daily.streak<1)S.daily.streak=1;
+  S.daily.day=dk2;S.daily.claimed=true;
+  var mult=1+(Math.min(S.daily.streak,7)-1)/6;
+  var reward=Math.round(30*Math.pow(S.lvl,1.15)*mult);
+  S.coins+=reward;
+  var rxp=Math.round(reward*0.7);
+  S.xp+=rxp;
+  S.daily.lastReward=reward;
+  S.daily.lastXp=rxp;
+  checkLvl();
+  toast('🎁 Серия '+S.daily.streak+': +'+reward+'💰 и +'+rxp+' опыта');
+  sfx('day');
+  save();render();return;
+ }
+ if(name==='mute'){
+  S.mute=!S.mute;
+  save();render();return;
+ }
+ if(name==='ach'){
+  OV=(OV&&OV.mode==='ach')?null:{mode:'ach'};
+  render();return;
+ }
+ if(name==='xpromo'){
+  if(!xpList().length)return;
+  OV=(OV&&OV.mode==='xp')?null:{mode:'xp'};
+  render();return;
+ }
+ if(name==='xpgo'){
+  xpOpen(+val);
+  return;
+ }
+ if(name==='sell'){
+  var d=+val;d=Math.floor(d);
+  if(!(isFinite(d)&&d>=0&&d<8))return;
+  if(S.stock[d]<=0){toast('На складе пусто');render();return;}
+  S.stock[d]--;
+  var g=Math.round(ITEMS[d].sell*sellMult());
+  S.coins+=g;S.earned+=g;
+  S.xp+=ITEMS[d].sell;
+  qProg('e',g);
+  checkLvl();
+  toast('+'+g+'💰');
+  save();render();return;
+ }
+ if(name==='sellAll'){
+  var tot=0;
+  for(var i3=0;i3<8;i3++){
+   if(S.stock[i3]>0){
+    tot+=S.stock[i3]*Math.round(ITEMS[i3].sell*sellMult());
+    S.xp+=S.stock[i3]*ITEMS[i3].sell;
+    S.stock[i3]=0;
+   }
+  }
+  if(tot<=0){toast('На складе пусто');render();return;}
+  S.coins+=tot;S.earned+=tot;
+  qProg('e',tot);
+  checkLvl();
+  toast('+'+tot+'💰');
+  save();render();return;
+ }
+ if(name==='offOk'){
+  S.offline=null;OV=null;save();render();
+  interstit();
+  return;
+ }
+ if(name==='prest'){
+  if(S.earned<1000000){toast('Нужно заработать 1 000 000💰 за сезон');render();return;}
+  if(S.prestAt&&now()-S.prestAt<5000){
+   var nw=Math.floor(Math.sqrt(S.earned/1000000));
+   var keep={relics:S.relics+nw,prest:S.prest+1,hits:S.hits,forged:S.forged,daily:S.daily,mute:S.mute,ach:S.ach,iap:S.iap};
+   S=Object.assign(newState(),keep);
+   save();
+   toast('🌟 Легенда кузни! +'+nw+' реликвий (всего '+S.relics+')');
+   sfx('ach');
+   interstit();
+  }else{
+   S.prestAt=now();
+   toast('Нажми ещё раз: прогресс кузни обнулится!');
+  }
+  render();return;
+ }
+ if(name==='reset'){
+  if(S.resetAt&&now()-S.resetAt<5000){
+   S=newState();save();
+   toast('Кузня начата заново 🔥');
+  }else{
+   S.resetAt=now();
+   toast('Нажми ещё раз, чтобы сбросить ВЕСЬ прогресс');
+  }
+  render();return;
+ }
+}
+
+function act(name,val){
+ if(name==='ad'){showAd(val);}
+ else if(name==='buy'){if(OK.ready)okBuy(val);else yaBuy(val);}
+ else{actRaw(name,val);}
+ if(achCheck())render();
+}
+function sync(){
+ TICK=TICK+1;
+ checkDaily();
+ apprenticesTick();
+ if(TICK%20===0)save();
+ render();
+}
+
+function boot(){
+ var s=load();
+ S=s?s:newState();
+ vkInit();
+ okInit();
+ tgInit();
+ yaBindLifecycle();
+ yaSdkReady();
+ checkDaily();
+ applyOffline(S,now());
+ if(S.offline)OV={mode:'off'};
+ render();
+ if(typeof setInterval==='function'){
+  try{TID=setInterval(sync,TICKMS);}catch(e){}
+ }
+}
+
+boot();
+if(typeof globalThis!=='undefined'){
+ globalThis.FM={VER:VER,act:act,state:function(){return S;},save:save,ITEMS:ITEMS,UNL:UNL,SKL:SKL,QS:QS,ACH:ACH,hamCost:hamCost,anvCost:anvCost,apprCost:apprCost,xpToNext:xpToNext,sellMult:sellMult,relicMult:relicMult,boostMult:boostMult,vkDetect:vkDetect,grantAd:grantAd,showAd:showAd,yaDetect:yaDetect,yaSdkReady:yaSdkReady,sync:sync,interstit:interstit,grantIap:grantIap,noAds:noAds,IAPN:IAPN,IAPL:IAPL,okDetect:okDetect,okInit:okInit,ok:function(){return OK;},okCallback:okCallback,okShowAd:okShowAd,okInterstit:okInterstit,okBanner:okBanner,okBuy:okBuy,XPROMO:XPROMO,XP_SELF:XP_SELF,xpList:xpList,xpOpen:xpOpen,vkb:function(){return VKB;},tgDetect:tgDetect,tgInit:tgInit,tg:function(){return TG;}};
+}
+</script>
+</body>
+</html>
