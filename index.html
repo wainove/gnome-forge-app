@@ -7,7 +7,7 @@
 <title>Гномья Кузня</title>
 <style>
 :root{--panel:#241a13;--panel2:#2e2117;--acc:#ff8c3b;--acc2:#ffc46b;--txt:#f4e8d8;--dim:#a08b74}
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 html,body{height:100%;overflow-x:hidden}
 body{background:linear-gradient(180deg,#1c1410,#100b08 70%);color:var(--txt);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:14px 14px 30px}
 #hdr{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid #3d2c1e;border-radius:14px;padding:10px 14px;font-size:17px;font-weight:600}
@@ -48,11 +48,11 @@ button{font-family:inherit;border:none;border-radius:12px;cursor:pointer;color:#
 <section id="prest"></section>
 <section id="shop"></section>
 <section id="stock"></section>
-<div id="ovl"></div>
+<div id="ovl" onclick="if(event.target===this&&OV&&OV.mode!=='off'){OV=null;render()}"></div>
 <div id="toast"></div>
 <script>
 'use strict';
-var VER='0.9.5';
+var VER='0.9.6';
 var SV=6;
 var KEY='gfSave';
 var TICKMS=500;
@@ -181,7 +181,7 @@ function anvMax(){return S.sk.d4?6:4;}
 function offCap(){return S.sk.d3?172800:57600;}
 function elById(id){return (typeof document!=='undefined'&&document.getElementById)?document.getElementById(id):null;}
 
-function freshQ(){var a=[];for(var i=0;i<QS.length;i++)a.push({p:0,d:false});return a;}
+function freshQ(){var a=[];for(var i=0;i<QS.length;i++)a.push({id:QS[i].id,p:0,d:false});return a;}
 function newDaily(){return{day:0,streak:0,qDay:0,claimed:false,x2:false,lastReward:0,lastXp:0,q:freshQ()};}
 function newState(){return{coins:0,anv:[{c:-1,prog:0}],sel:0,appr:0,stock:[0,0,0,0,0,0,0,0],un:[true,false,false,false,false,false,false,false],ham:1,lvl:1,xp:0,sp:0,sk:{},earned:0,hits:0,forged:0,daily:newDaily(),ach:{},mute:false,relics:0,prest:0,iap:{},boost:{until:0,day:0,n:0},offBoost:0,prestAt:0,resetAt:0,offline:null,lastSeen:0};}
 
@@ -268,7 +268,7 @@ function load(){
   var qarr=[];
   for(var q4=0;q4<QS.length;q4++){
    var src=qmap[QS[q4].id];
-   if(src)qarr.push({p:Math.min(src.p,QS[q4].goal),d:src.d});
+   if(src)qarr.push({id:QS[q4].id,p:Math.min(src.p,QS[q4].goal),d:src.d});
    else qarr.push({p:0,d:false});
   }
   s.daily.q=qarr;
