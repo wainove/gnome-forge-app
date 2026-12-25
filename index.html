@@ -52,7 +52,7 @@ button{font-family:inherit;border:none;border-radius:12px;cursor:pointer;color:#
 <div id="toast"></div>
 <script>
 'use strict';
-var VER='0.9.4';
+var VER='0.9.5';
 var SV=6;
 var KEY='gfSave';
 var TICKMS=500;
@@ -700,7 +700,7 @@ function okBuy(id){
  }catch(e){OK.busy=false;OK.pending=null;toast('Покупки недоступны');render();}
 }
 
-/* ===== Telegram Stars (XTR, v0.9.4): invoice-ссылки многоразовые, оплата через openInvoice ===== */
+/* ===== Telegram Stars (XTR, v0.9.5): invoice-ссылки, openInvoice, подсказка @premiumbot при отказе ===== */
 var TGI={noads:'https://t.me/$ysrlZYHPcEkQGgAAKe1cQXQQyy8',x2gold:'https://t.me/$d34QSoHPcEkRGgAAPZ77oTN_frc',starter:'https://t.me/$BCpXVIHPcEkSGgAAUjpun5Pdu-c'};
 var TGP={noads:75,x2gold:100,starter:50};
 function tgBuy(id){
@@ -711,7 +711,8 @@ function tgBuy(id){
  try{
   TG.wa.openInvoice(TGI[iid],function(status){
    if(status==='paid'){grantIap(iid);}
-   else if(status==='failed'){toast('Покупка не удалась');render();}
+   else if(status==='failed'){toast('Покупка не удалась. Пополнить Stars: @premiumbot /stars');render();}
+   else if(status==='cancelled'){toast('Покупка отменена. Пополнить Stars: @premiumbot /stars');render();}
   });
  }catch(e){toast('Покупки недоступны');render();}
 }
